@@ -45,7 +45,7 @@ scafctl validate -f actions.yaml
 - `internal/`: Internal helpers (`arrays`, `compare`, `dnslabel`, `pathnorm`) not part of the public API.
 - `examples/embedder/`: Standalone Go module verifying external consumption with zero dependency on downstream CLIs.
 - `actions.yaml`: Root scafctl Solution defining local and CI tasks.
-- `.github/workflows/ci.yaml`: Calls `oakwood-commons/.github/.github/workflows/go-ci.yml@v1` (`CI / DCO`, `CI / Lint`, `CI / Test`).
+- `.github/workflows/ci.yaml`: Calls `oakwood-commons/.github/.github/workflows/go-ci.yml@v1` (`CI / DCO`, `CI / Lint`, `CI / Test`) and uploads PR coverage to Codecov for same-repo pull requests.
 - `.github/workflows/benchmark.yml`: Pull-request benchmark comparison workflow.
 - `.github/workflows/release.yml`: Tagged `v*` release workflow generating changelogs via `git-cliff`.
 
