@@ -1,18 +1,25 @@
 # celexp - AI Agent Instructions
 
+<!-- copilot-review:start -->
+For pull request code review, follow the review contract in [`REVIEW.md`](../REVIEW.md) at the repo root. It is the single source of truth; do not duplicate it here.
+<!-- copilot-review:end -->
+
 ## Overview
 
 Standalone Go library for compiling and evaluating [Common Expression Language
 (CEL)](https://github.com/google/cel-spec) expressions, with a compiled-program
-cache and a rich set of extension-function namespaces (`strings.*`, `arrays.*`,
-`map.*`, `regex.*`, `time.*`, `filepath.*`, and more).
+cache, restricted environments, lazy maps/conditions, and a rich set of
+extension-function namespaces (`strings.*`, `arrays.*`, `map.*`, `regex.*`,
+`time.*`, `filepath.*`, and more). See [`AGENTS.md`](../AGENTS.md) for package
+layout and invariants.
 
 The library is **dependency-light by design**: its only non-test third-party
 dependencies are `github.com/google/cel-go`, `github.com/go-logr/logr`,
-`github.com/google/uuid`, `golang.org/x/text`, and `gopkg.in/yaml.v3`. It must
-never depend on any application/CLI module. Application-specific concerns
-(logging destination, debug output sink, config-directory resolution) are
-injected via seams, not imported.
+`github.com/google/uuid`, `golang.org/x/text`, `gopkg.in/yaml.v3`, and the CEL
+protobuf packages (`google.golang.org/genproto/googleapis/api` and
+`google.golang.org/protobuf`). It must never depend on any application/CLI
+module. Application-specific concerns (logging destination, debug output sink,
+config-directory resolution) are injected via seams, not imported.
 
 ## Key Patterns
 
@@ -26,19 +33,25 @@ injected via seams, not imported.
   embedder controls branding; the library default uses `os.UserConfigDir()`.
 - **Errors**: wrap with `fmt.Errorf("context: %w", err)`; CEL functions return
   `types.NewErr(...)` (a `ref.Val`), never panic.
-- **Thread safety**: the program cache and env construction are safe for
-  concurrent use.
+- **Thread safety**: the program cache, environment construction, and `LazyMap`
+  evaluation are safe for concurrent use.
 
 ## Build & Test Commands
 
-```bash
-go build ./...     # verify it compiles
-task test          # run tests
-task test:race     # race detector
-task lint          # golangci-lint (pinned version)
-task bench         # benchmarks
-task ci            # full pipeline
-```
+~~~bash
+scafctl run action build         # Compile all packages (go build ./...)
+scafctl run action test          # Run tests with -race, -shuffle=on, -count=1
+scafctl run action test-cover    # Run tests with atomic coverage into cover/cover.out
+scafctl run action format-check  # Verify gofmt -s formatting
+scafctl run action fmt           # Format Go files (gofmt -s + golangci-lint fmt)
+scafctl run action lint          # Run golangci-lint
+scafctl run action lint-fix      # Run golangci-lint with auto-fix
+scafctl run action vulncheck     # Run govulncheck ./...
+scafctl run action bench         # Run Go benchmarks
+scafctl run action clean         # Remove build, coverage, and benchmark artifacts
+scafctl run action ci            # Full local CI pipeline
+scafctl validate -f actions.yaml # Validate root actions.yaml solution
+~~~
 
 ## Critical Rules
 
@@ -72,17 +85,18 @@ task ci            # full pipeline
 
 ## Layout (flat root -- not `pkg/`)
 
-- `celexp.go`, `cache.go`, `context.go`, `data.go`, `validation.go`, `refs.go`,
-  `refs_position.go`, `equality.go`, `helpers.go`, `appconfig.go`, `logging.go`
-  -- root `celexp` package: `Expression`, `ExtFunction`, `ProgramCache`,
+- `celexp.go`, `cache.go`, `condition.go`, `lazymap.go`, `context.go`,
+  `data.go`, `validation.go`, `refs.go`, `refs_position.go`, `equality.go`,
+  `helpers.go`, `appconfig.go`, `logging.go` -- root `celexp` package:
+  `Expression`, `Condition`, `LazyMap`, `ExtFunction`, `ProgramCache`,
   compile/evaluate/validate, the logger seam.
 - `conversion/` -- Go <-> CEL value conversion helpers.
 - `detail/` -- function detail/documentation builders.
-- `env/` -- CEL environment construction (`New`, `NewWithSink`), the
-  factory registration, and the debug-sink seam.
+- `env/` -- CEL environment construction (`New`, `NewWithSink`,
+  `NewRestricted`), the factory registration, and the debug-sink seam.
 - `ext/` -- the extension registry (`All`/`BuiltIn`/`Custom`) and namespace
-  subpackages (`arrays`, `debug`, `celfilepath`, `guid`, `host`, `map`,
-  `marshalling`, `celmath`, `out`, `celregex`, `sort`, `celstrings`, `time`, `celurl`).
+  subpackages (`arrays`, `debug`, `filepath`, `guid`, `host`, `map`,
+  `marshalling`, `math`, `out`, `regex`, `sort`, `strings`, `time`, `url`).
 - `bootstrap/` -- convenience `Default()` that wires the env/cache factories.
 - `internal/` -- moved leaf helpers (`compare`, `arrays`, `dnslabel`,
   `pathnorm`) with no external-consumer value.

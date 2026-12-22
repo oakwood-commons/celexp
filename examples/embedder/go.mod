@@ -3,7 +3,7 @@
 // scafctl. The local replace directive exercises the current working tree.
 module github.com/oakwood-commons/celexp/examples/embedder
 
-go 1.27.1
+go 1.27.5
 
 require github.com/oakwood-commons/celexp v0.4.0
 

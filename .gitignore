@@ -31,11 +31,15 @@ go.work.sum
 .idea/
 .vscode/
 
-# Build artifacts
-/dist
+# Build and coverage artifacts
+/dist/
+/cover/
+/bench/
+/.scafctl/
+
+# OS files
+.DS_Store
 
 .gocache/*
 .cache/*
-/.task/
-/.tool/
 /local/
