@@ -22,7 +22,7 @@ go get github.com/oakwood-commons/celexp
 Call `bootstrap.Default()` once at startup so the full built-in **and** custom
 extension set is registered, then evaluate expressions:
 
-```go
+~~~go
 package main
 
 import (
@@ -50,7 +50,7 @@ func main() {
  slug, _ := celexp.EvaluateExpression(ctx, `strings.slugify("Hello, World!")`, nil, nil)
  fmt.Println(slug) // hello-world
 }
-```
+~~~
 
 ## Why `bootstrap.Default()`?
 
@@ -121,14 +121,14 @@ base-environment cache entirely -- it is unaffected by whether
 `bootstrap.Default()` has been called elsewhere in the process, so a single
 process can safely run both a full and a restricted environment side by side.
 
-```go
+~~~go
 e, err := env.NewRestricted(ctx, env.SafePredicate, cel.Variable("x", cel.IntType))
 if err != nil {
     return err
 }
 // e compiles `x > 2` and `"a,b".split(",")`, but NOT `host.configDir("x")`,
 // `debug.sleep(1)`, `filepath.exists(...)`, or `time.now()`.
-```
+~~~
 
 `env.SafePredicate` is a pre-built allowlist (`strings`, `lists`, `math`,
 `sets`, `regex`, `lang`, `arrays`, `map`, `sort`, `out`) suited to pure boolean
@@ -252,13 +252,15 @@ per-evaluation, and resolution is concurrency-safe.
 
 ## Development
 
-```bash
-task test        # run tests
-task test:race   # race detector
-task lint        # golangci-lint (pinned)
-task bench       # benchmarks
-task ci          # full pipeline
-```
+~~~bash
+scafctl run action build         # compile all packages
+scafctl run action test          # run unit tests with -race
+scafctl run action test-cover    # run tests with atomic coverage
+scafctl run action format-check  # verify gofmt -s formatting
+scafctl run action lint          # run golangci-lint
+scafctl run action bench         # run benchmarks
+scafctl run action ci            # full local CI pipeline
+~~~
 
 ## License
 

@@ -1,0 +1,374 @@
+apiVersion: scafctl.io/v1
+kind: Solution
+
+metadata:
+  name: celexp-actions
+  version: 1.0.0
+  displayName: celexp Actions
+  description: Build, format, lint, test, coverage, vulnerability, benchmark, and clean actions for celexp.
+  category: developer-tools
+  tags:
+    - ci
+    - build
+    - lint
+    - test
+    - library
+
+bundle:
+  plugins:
+    - name: directory
+      kind: provider
+      version: ">=0.2.1"
+    - name: exec
+      kind: provider
+      version: ">=0.7.1"
+
+spec:
+  resolvers:
+    benchstatPkg:
+      description: Pinned benchstat module and version (kept in sync with .github/workflows/benchmark.yml)
+      type: string
+      resolve:
+        with:
+          - provider: static
+            inputs:
+              value: golang.org/x/perf/cmd/benchstat@v0.0.0-20260929162123-406019bb8b68
+
+  workflow:
+    env:
+      CGO_ENABLED: "0"
+    actions:
+      ensure-cover-dir:
+        description: Ensure the cover directory exists
+        explicit: true
+        internal: true
+        when:
+          expr: '!filepath.exists("cover")'
+        provider: directory
+        inputs:
+          operation: mkdir
+          path: cover
+          createDirs: true
+
+      ensure-bench-dir:
+        description: Ensure the bench directory exists
+        explicit: true
+        internal: true
+        when:
+          expr: '!filepath.exists("bench")'
+        provider: directory
+        inputs:
+          operation: mkdir
+          path: bench
+          createDirs: true
+
+      build:
+        description: Verify all packages in the module compile
+        explicit: true
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - build
+            - ./...
+          echo: true
+
+      test:
+        description: Run unit tests with race detection enabled
+        explicit: true
+        provider: exec
+        inputs:
+          env:
+            CGO_ENABLED: "1"
+          command: go
+          args:
+            - test
+            - -race
+            - -shuffle=on
+            - -count=1
+            - -timeout
+            - 10m
+            - ./...
+          echo: true
+
+      test-cover:
+        description: Run unit tests with race detection and atomic coverage output
+        explicit: true
+        dependsOn:
+          - ensure-cover-dir
+        provider: exec
+        inputs:
+          env:
+            CGO_ENABLED: "1"
+          command: go
+          args:
+            - test
+            - -race
+            - -shuffle=on
+            - -count=1
+            - -timeout
+            - 10m
+            - -coverprofile=cover/cover.out
+            - -covermode=atomic
+            - ./...
+          echo: true
+
+      format-check:
+        description: Verify Go source files are formatted with gofmt -s
+        explicit: true
+        provider: exec
+        inputs:
+          command: |
+            set -e
+            unformatted="$(gofmt -s -l .)"
+            if [ -n "$unformatted" ]; then
+              printf '%s\n' "$unformatted"
+              echo "Run 'gofmt -s -w .' to format the listed files." >&2
+              exit 1
+            fi
+
+      fmt:
+        description: Format Go source files with gofmt -s and golangci-lint formatters
+        explicit: true
+        provider: exec
+        inputs:
+          command: |
+            set -e
+            gofmt -s -w .
+            golangci-lint fmt ./...
+          echo: true
+
+      lint:
+        description: Run golangci-lint across the module
+        explicit: true
+        provider: exec
+        inputs:
+          command: golangci-lint
+          args:
+            - run
+            - ./...
+          echo: true
+
+      lint-fix:
+        description: Run golangci-lint with auto-fix across the module
+        explicit: true
+        provider: exec
+        inputs:
+          command: golangci-lint
+          args:
+            - run
+            - --fix
+            - ./...
+          echo: true
+
+      vet:
+        description: Run go vet across the module
+        explicit: true
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - vet
+            - ./...
+          echo: true
+
+      vulncheck:
+        description: Scan module for reachable vulnerabilities with govulncheck
+        explicit: true
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - run
+            - golang.org/x/vuln/cmd/govulncheck@latest
+            - ./...
+          echo: true
+
+      mod-tidy:
+        description: Download and tidy Go module dependencies
+        explicit: true
+        provider: exec
+        inputs:
+          command: |
+            set -e
+            go mod download
+            go mod tidy
+          echo: true
+
+      coverage-report:
+        description: Print function-level coverage summary from cover/cover.out
+        explicit: true
+        dependsOn:
+          - test-cover
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - tool
+            - cover
+            - -func=cover/cover.out
+          echo: true
+
+      coverage-check:
+        description: Verify total test coverage meets the 70% threshold
+        explicit: true
+        dependsOn:
+          - test-cover
+        provider: exec
+        inputs:
+          command: |
+            set -e
+            total="$(go tool cover -func=cover/cover.out | tail -1 | awk '{print $3}' | tr -d '%')"
+            echo "Total coverage: ${total}% (threshold: 70.0%)"
+            if awk "BEGIN {exit !(${total} < 70.0)}"; then
+              echo "Coverage ${total}% is below threshold 70.0%" >&2
+              exit 1
+            fi
+
+      coverage-html:
+        description: Generate HTML coverage report in cover/coverage.html
+        explicit: true
+        dependsOn:
+          - test-cover
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - tool
+            - cover
+            - -html=cover/cover.out
+            - -o
+            - cover/coverage.html
+          echo: true
+
+      bench:
+        description: Run Go benchmarks with memory allocation stats
+        explicit: true
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - test
+            - "-bench=."
+            - -benchmem
+            - "-run=^$"
+            - ./...
+          echo: true
+
+      bench-save:
+        description: Run Go benchmarks and save results to bench/latest.txt
+        explicit: true
+        dependsOn:
+          - ensure-bench-dir
+        provider: exec
+        inputs:
+          command: |
+            set -e
+            go test -bench=. -benchmem -run='^$' -count=6 -benchtime=50ms ./... > bench/latest.txt
+            echo "Saved benchmark results to bench/latest.txt"
+
+      bench-compare:
+        description: Compare bench/latest.txt against bench/baseline.txt with benchstat
+        explicit: true
+        provider: exec
+        inputs:
+          env:
+            BENCHSTAT_PKG:
+              rslvr: benchstatPkg
+          command: |
+            set -e
+            if [ ! -f bench/baseline.txt ]; then
+              echo "Missing bench/baseline.txt. Run 'scafctl run action bench-save' and copy bench/latest.txt to bench/baseline.txt first." >&2
+              exit 1
+            fi
+            if [ ! -f bench/latest.txt ]; then
+              echo "Missing bench/latest.txt. Run 'scafctl run action bench-save' first." >&2
+              exit 1
+            fi
+            go run "$BENCHSTAT_PKG" bench/baseline.txt bench/latest.txt
+
+      test-embedder:
+        description: Run the standalone examples/embedder consumer smoke test
+        explicit: true
+        provider: exec
+        inputs:
+          command: go
+          args:
+            - -C
+            - examples/embedder
+            - run
+            - .
+          echo: true
+
+      clean-dist:
+        description: Remove dist build artifact directory
+        explicit: true
+        internal: true
+        when:
+          expr: 'filepath.exists("dist")'
+        provider: directory
+        inputs:
+          operation: rmdir
+          path: dist
+          force: true
+
+      clean-cover:
+        description: Remove cover output directory
+        explicit: true
+        internal: true
+        when:
+          expr: 'filepath.exists("cover")'
+        provider: directory
+        inputs:
+          operation: rmdir
+          path: cover
+          force: true
+
+      clean-bench:
+        description: Remove bench output directory
+        explicit: true
+        internal: true
+        when:
+          expr: 'filepath.exists("bench")'
+        provider: directory
+        inputs:
+          operation: rmdir
+          path: bench
+          force: true
+
+      clean-coverage-file:
+        description: Remove root coverage.out file
+        explicit: true
+        internal: true
+        when:
+          expr: 'filepath.exists("coverage.out")'
+        provider: file
+        inputs:
+          operation: delete
+          path: coverage.out
+
+      clean:
+        description: Remove local build, coverage, and benchmark artifacts
+        explicit: true
+        dependsOn:
+          - clean-dist
+          - clean-cover
+          - clean-bench
+          - clean-coverage-file
+        provider: message
+        inputs:
+          type: success
+          message: "Cleaned build, coverage, and benchmark artifacts."
+
+      ci:
+        description: Full local CI pipeline (format-check, lint, test, and build)
+        explicit: true
+        dependsOn:
+          - format-check
+          - lint
+          - test
+          - build
+        provider: message
+        inputs:
+          type: success
+          message: "CI checks passed (format-check, lint, test, build)."

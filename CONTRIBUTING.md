@@ -6,47 +6,55 @@ Thank you for your interest in contributing!
 
 ### Prerequisites
 
-- Go 1.27+
-- [Task](https://taskfile.dev/) runner (`go install github.com/go-task/task/v3/cmd/task@latest`)
+- Go 1.27.5+
+- [scafctl](https://github.com/oakwood-commons/scafctl)
+- `golangci-lint` (v2.15.0+)
 
 ### Building
 
-```bash
-go build ./...
-```
+~~~bash
+scafctl run action build
+~~~
 
 ### Testing
 
-```bash
-go test ./...
-```
+~~~bash
+scafctl run action test
+~~~
 
 ### Full CI Pipeline
 
-```bash
-task ci
-```
+~~~bash
+scafctl run action ci
+~~~
 
 ### Linting
 
-```bash
-task lint
-```
+~~~bash
+scafctl run action lint
+~~~
 
 ### Formatting
 
-```bash
-task fmt
-```
+~~~bash
+scafctl run action fmt
+scafctl run action format-check
+~~~
+
+### Validating `actions.yaml`
+
+~~~bash
+scafctl validate -f actions.yaml
+~~~
 
 ## Commits
 
 Use [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/#specification).
 All commits must be signed (`-S`) and include DCO sign-off (`-s`).
 
-```bash
+~~~bash
 git commit -s -S -m "feat: add new feature"
-```
+~~~
 
 ### Commit Types
 
@@ -64,7 +72,7 @@ git commit -s -S -m "feat: add new feature"
 1. Fork the repository
 2. Create a feature branch from `main`
 3. Make your changes
-4. Ensure all tests pass: `task ci`
+4. Ensure all checks pass: `scafctl run action ci`
 5. Submit a pull request
 
 ## Response Times
@@ -77,20 +85,20 @@ git commit -s -S -m "feat: add new feature"
 
 When adding performance-sensitive code, include benchmarks:
 
-```go
+~~~go
 func BenchmarkMyFunction(b *testing.B) {
     for b.Loop() {
         MyFunction()
     }
     b.ReportAllocs()
 }
-```
+~~~
 
 Run benchmarks with:
 
-```bash
-task bench
-```
+~~~bash
+scafctl run action bench
+~~~
 
 ## Coordination with scafctl
 

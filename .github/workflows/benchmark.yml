@@ -45,7 +45,7 @@ jobs:
           fi
 
       - name: Install benchstat
-        run: go install golang.org/x/perf/cmd/benchstat@v0.0.0-20260929162123-406019bb8b68 # keep in sync with BENCHSTAT_VERSION in taskfile.yaml
+        run: go install golang.org/x/perf/cmd/benchstat@v0.0.0-20260929162123-406019bb8b68 # keep in sync with benchstatPkg in actions.yaml
 
       - name: Compare benchmarks
         id: benchstat
