@@ -7,7 +7,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 	"github.com/oakwood-commons/celexp/ext"
 	"github.com/oakwood-commons/celexp/ext/debug"
 )

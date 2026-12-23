@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/cel-go/cel"
-	"github.com/google/cel-go/checker"
-	celext "github.com/google/cel-go/ext"
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/checker"
+	celext "cel.dev/cel-go/ext"
 	"github.com/oakwood-commons/celexp"
 	"github.com/oakwood-commons/celexp/conversion"
 	celmap "github.com/oakwood-commons/celexp/ext/map"

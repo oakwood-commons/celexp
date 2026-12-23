@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/google/cel-go/cel"
-	"github.com/google/cel-go/checker"
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/checker"
 	"github.com/oakwood-commons/celexp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

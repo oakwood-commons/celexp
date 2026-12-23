@@ -6,7 +6,7 @@ package out
 import (
 	"testing"
 
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 )
 
 func BenchmarkNilFunc_CEL(b *testing.B) {
