@@ -4,11 +4,12 @@
 package conversion
 
 import (
+	"encoding/json"
 	"testing"
 
-	"github.com/google/cel-go/cel"
-	"github.com/google/cel-go/common/types"
-	"github.com/google/cel-go/common/types/ref"
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -760,5 +761,78 @@ func BenchmarkCelValueToGo_NullMap(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		_ = CelValueToGo(out)
+	}
+}
+
+func TestGoToCelValue_JSONTypes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		input    any
+		wantType *cel.Type
+		wantGo   any
+		wantErr  bool
+	}{
+		{
+			name:     "json.Number integer",
+			input:    json.Number("42"),
+			wantType: cel.IntType,
+			wantGo:   int64(42),
+		},
+		{
+			name:     "json.Number float",
+			input:    json.Number("3.5"),
+			wantType: cel.DoubleType,
+			wantGo:   float64(3.5),
+		},
+		{
+			name:     "json.Number overflowing int64 falls back to double",
+			input:    json.Number("9223372036854775808"),
+			wantType: cel.DoubleType,
+			wantGo:   float64(9223372036854775808),
+		},
+		{
+			name:     "json.RawMessage object with null",
+			input:    json.RawMessage(`{"name":"app","nullable":null}`),
+			wantType: cel.MapType(cel.DynType, cel.DynType),
+			wantGo:   map[string]any{"name": "app", "nullable": nil},
+		},
+		{
+			name:     "json.RawMessage null",
+			input:    json.RawMessage(`null`),
+			wantType: cel.NullType,
+			wantGo:   nil,
+		},
+		{
+			name:    "invalid json.Number returns CEL error",
+			input:   json.Number("invalid"),
+			wantErr: true,
+		},
+		{
+			name:    "invalid json.RawMessage returns CEL error",
+			input:   json.RawMessage(`{invalid`),
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			celVal := GoToCelValue(tt.input)
+			if tt.wantErr {
+				require.True(t, types.IsError(celVal), "expected CEL error value, got %v (%T)", celVal, celVal)
+				_, err := TryCelValueToGo(celVal)
+				require.Error(t, err)
+				return
+			}
+			require.False(t, types.IsError(celVal), "unexpected CEL error: %v", celVal)
+			assert.Equal(t, tt.wantType.TypeName(), celVal.Type().TypeName())
+
+			gotGo, err := TryCelValueToGo(celVal)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantGo, gotGo)
+		})
 	}
 }

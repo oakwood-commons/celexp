@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/google/cel-go/cel"
-	celext "github.com/google/cel-go/ext"
+	"cel.dev/cel-go/cel"
+	celext "cel.dev/cel-go/ext"
 	"github.com/oakwood-commons/celexp"
 	"github.com/oakwood-commons/celexp/ext/arrays"
 	"github.com/oakwood-commons/celexp/ext/debug"
@@ -61,7 +61,7 @@ func HomogeneousAggregateLiteralsEnabled() bool {
 }
 
 // BuiltIn returns a list of built-in CEL extension functions provided by the
-// google/cel-go library. These include extensions for strings, lists, bindings,
+// cel.dev/cel-go library. These include extensions for strings, lists, bindings,
 // encoders, math, protos, sets, and various CEL options.
 //
 // Example usage:
@@ -76,7 +76,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "strings",
 			Namespace:   "strings",
 			Category:    "strings",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/strings.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/strings.go"},
 			Description: "String manipulation functions",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -155,7 +155,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "lists",
 			Namespace:   "lists",
 			Category:    "collections",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/lists.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/lists.go"},
 			Description: "List manipulation functions",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -206,7 +206,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "bindings",
 			Namespace:   "lang",
 			Category:    "language",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/bindings.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/bindings.go"},
 			Description: "Dynamic bindings for local variables in expressions",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -237,7 +237,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "encoders",
 			Namespace:   "encoders",
 			Category:    "encoding",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/encoders.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/encoders.go"},
 			Description: "Encoding and decoding functions",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -256,7 +256,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "math",
 			Namespace:   "math",
 			Category:    "math",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/math.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/math.go"},
 			Description: "Mathematical functions",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -347,7 +347,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "protos",
 			Namespace:   "protos",
 			Category:    "encoding",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/protos.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/protos.go"},
 			Description: "Protobuf related functions for proto2 extension fields",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -378,7 +378,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "sets",
 			Namespace:   "sets",
 			Category:    "collections",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/ext/sets.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/ext/sets.go"},
 			Description: "Set manipulation functions",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -435,7 +435,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "eagerlyValidateDeclarations",
 			Namespace:   "lang",
 			Category:    "language",
-			Links:       []string{"https://github.com/google/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L167C4-L177"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L167C4-L177"},
 			Description: "EagerlyValidateDeclarations ensures that any collisions between configured declarations are caught at the time of the `NewEnv` call. This is useful for bootstrapping a base cel.Env value. Calls to base Env.Extend() will be significantly faster when declarations are eagerly validated as declarations will be collision-checked at most once and only incrementally by way of Extend. Disabled by default as not all environments are used for type-checking.",
 			Custom:      false,
 			Examples:    []celexp.Example{},
@@ -445,7 +445,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "defaultUTCTimeZone",
 			Namespace:   "lang",
 			Category:    "time",
-			Links:       []string{"https://github.com/google/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L836-L840"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L836-L840"},
 			Description: "DefaultUTCTimeZone ensures that time-based operations use the UTC timezone rather than the input time's local timezone",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -460,7 +460,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "crossTypeNumericComparisons",
 			Namespace:   "lang",
 			Category:    "math",
-			Links:       []string{"https://github.com/google/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L831-L834"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L831-L834"},
 			Description: "CrossTypeNumericComparisons makes it possible to compare across numeric types, e.g. double < int",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -479,7 +479,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "optionalTypes",
 			Namespace:   "lang",
 			Category:    "language",
-			Links:       []string{"https://github.com/google/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/library.go#L207-L368"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/library.go#L207-L368"},
 			Description: "OptionalTypes enable support for optional syntax and types in CEL. The optional value type makes it possible to express whether variables have been provided, whether a result has been computed, and in the future whether an object field path, map key value, or list index has a value",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -578,7 +578,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "astValidators",
 			Namespace:   "lang",
 			Category:    "language",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/cel/validator.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/cel/validator.go"},
 			Description: "ASTValidators enable various AST validation options. The available validators are: ValidateDurationLiterals, ValidateTimestampLiterals, ValidateRegexLiterals, and optionally ValidateHomogeneousAggregateLiterals (controlled by feature flag)",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -611,7 +611,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "homogeneousAggregateLiterals",
 			Namespace:   "lang",
 			Category:    "language",
-			Links:       []string{"https://github.com/google/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L179-L186"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/e2bc9c90751b39e3b8401b6394e5f4dab2d48808/cel/options.go#L179-L186"},
 			Description: "HomogeneousAggregateLiterals disables mixed type list and map literal values. Note: heterogeneous aggregates are still possible when provided as variables, via conversion of well-known dynamic types, or with unchecked expressions. This option is DISABLED by default - enable with ext.SetHomogeneousAggregateLiterals(true)",
 			Custom:      false,
 			Examples: []celexp.Example{
@@ -636,7 +636,7 @@ func BuiltIn() celexp.ExtFunctionList {
 			Name:        "astValidatorHomogeneousAggregateLiterals",
 			Namespace:   "lang",
 			Category:    "language",
-			Links:       []string{"https://github.com/google/cel-go/blob/master/cel/validator.go"},
+			Links:       []string{"https://github.com/cel-expr/cel-go/blob/master/cel/validator.go"},
 			Description: "AST validator for HomogeneousAggregateLiterals (only included when feature flag is enabled)",
 			Custom:      false,
 			EnvOptions:  []cel.EnvOption{cel.ASTValidators(cel.ValidateHomogeneousAggregateLiterals())},
@@ -874,7 +874,7 @@ func Custom() celexp.ExtFunctionList {
 }
 
 // All returns a combined list of all CEL extension functions, including both
-// built-in extensions from google/cel-go and custom extensions implemented in
+// built-in extensions from cel.dev/cel-go and custom extensions implemented in
 // this project.
 //
 // Note: debug.DebugOutFunc is NOT included here because it requires a Writer

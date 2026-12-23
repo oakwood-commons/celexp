@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 )
 
 // BenchmarkCurrentCacheKeyGeneration benchmarks the current cache key generation approach.

@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 )
 
 // BenchmarkCompile_CacheMiss tests compilation performance on cache misses

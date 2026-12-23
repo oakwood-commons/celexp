@@ -6,7 +6,7 @@ package host
 import (
 	"testing"
 
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 )
 
 func BenchmarkConfigDirFunc_CEL(b *testing.B) {

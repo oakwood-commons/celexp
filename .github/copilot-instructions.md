@@ -7,14 +7,14 @@ For pull request code review, follow the review contract in [`REVIEW.md`](../REV
 ## Overview
 
 Standalone Go library for compiling and evaluating [Common Expression Language
-(CEL)](https://github.com/google/cel-spec) expressions, with a compiled-program
+(CEL)](https://github.com/cel-expr/cel-spec) expressions, with a compiled-program
 cache, restricted environments, lazy maps/conditions, and a rich set of
 extension-function namespaces (`strings.*`, `arrays.*`, `map.*`, `regex.*`,
 `time.*`, `filepath.*`, and more). See [`AGENTS.md`](../AGENTS.md) for package
 layout and invariants.
 
 The library is **dependency-light by design**: its only non-test third-party
-dependencies are `github.com/google/cel-go`, `github.com/go-logr/logr`,
+dependencies are `cel.dev/cel-go`, `github.com/go-logr/logr`,
 `github.com/google/uuid`, `golang.org/x/text`, `gopkg.in/yaml.v3`, and the CEL
 protobuf packages (`google.golang.org/genproto/googleapis/api` and
 `google.golang.org/protobuf`). It must never depend on any application/CLI

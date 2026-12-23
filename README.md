@@ -1,7 +1,7 @@
 # celexp
 
 A standalone Go library for compiling and evaluating
-[Common Expression Language (CEL)](https://github.com/google/cel-spec)
+[Common Expression Language (CEL)](https://github.com/cel-expr/cel-spec)
 expressions, with a compiled-program cache and a rich set of extension-function
 namespaces.
 

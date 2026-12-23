@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"sort"
 
-	"github.com/google/cel-go/cel"
+	"cel.dev/cel-go/cel"
 )
 
 // VarDecl creates a variable declaration that can be used for both compilation and validation.
