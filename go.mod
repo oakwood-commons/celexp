@@ -3,7 +3,7 @@ module github.com/oakwood-commons/celexp
 go 1.27.5
 
 require (
-	cel.dev/cel-go v0.32.0
+	cel.dev/cel-go v0.33.5
 	github.com/go-logr/logr v1.4.4
 	github.com/google/uuid v1.6.0
 	github.com/stretchr/testify v1.12.1
