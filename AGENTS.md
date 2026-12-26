@@ -47,7 +47,7 @@ scafctl validate -f actions.yaml
 - `actions.yaml`: Root scafctl Solution defining local and CI tasks.
 - `.github/workflows/ci.yaml`: Calls `oakwood-commons/.github/.github/workflows/go-ci.yml@v1` (`CI / DCO`, `CI / Lint`, `CI / Test`) and uploads PR coverage to Codecov for same-repo pull requests.
 - `.github/workflows/benchmark.yml`: Pull-request benchmark comparison workflow.
-- `.github/workflows/release.yml`: Tagged `v*` release workflow generating changelogs via `git-cliff`.
+- `.github/workflows/release.yml`: Calls `oakwood-commons/.github/.github/workflows/go-lib-release.yml@v1` for tagged `v*` releases (requiring a `v<N>.<N>.<N>` tag with optional dot-separated prerelease identifiers reachable from `main`, `go test -race`, and `govulncheck`).
 
 ## Key Invariants
 
