@@ -9,6 +9,7 @@ import (
 	"log"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/test/proto3pb"
 )
 
 // ============================================================================
@@ -523,4 +524,36 @@ func Example_astCaching_complexExpressions() {
 	// Variation 3: [Widget Tool]
 	//
 	// Cache hits: 2/3 (66.7%)
+}
+
+// ExampleWithCacheScope demonstrates partitioning a shared ProgramCache across
+// distinct CEL type environments using WithCacheScope.
+func ExampleWithCacheScope() {
+	cache := NewProgramCache(100)
+	expr := Expression("x == x")
+
+	plainOpts := []cel.EnvOption{cel.Variable("x", cel.DynType)}
+	protoOpts := []cel.EnvOption{
+		cel.Types(&proto3pb.TestAllTypes{}),
+		cel.Variable("x", cel.DynType),
+	}
+
+	plainProg, err := expr.Compile(plainOpts, WithCache(cache), WithCacheScope("plain"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	protoProg, err := expr.Compile(protoOpts, WithCache(cache), WithCacheScope("proto3"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	plainOK, _ := plainProg.Eval(map[string]any{"x": int64(1)})
+	protoOK, _ := protoProg.Eval(map[string]any{"x": &proto3pb.TestAllTypes{SingleInt64: 1}})
+	_, _ = expr.Compile(protoOpts, WithCache(cache), WithCacheScope("proto3"))
+
+	stats := cache.Stats()
+	fmt.Printf("plain=%v proto=%v size=%d hits=%d\n", plainOK, protoOK, stats.Size, stats.Hits)
+
+	// Output:
+	// plain=true proto=true size=2 hits=1
 }

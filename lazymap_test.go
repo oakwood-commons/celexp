@@ -544,10 +544,10 @@ func TestLazyMap_NoConversion(t *testing.T) {
 	assert.Equal(t, int32(0), a.Load(), "no callbacks run")
 }
 
-// A cacheable hit must adapt lazy values with the registry the cached
-// program was built with, like the eager values that program adapts. The
-// second env lacks the proto type; its compile still hits because the cache
-// key ignores registered types (#20), so only the stored registry knows it.
+// A cache hit must adapt lazy values with the registry the cached program was
+// built with, matching how that program adapts eager values. Both compiles
+// omit WithCacheScope and share the default scope, so the second compile hits
+// the first entry and reuses its stored proto-aware registry.
 func TestLazyMap_CacheHitRestoresAdapter(t *testing.T) {
 	cache := NewProgramCache(10)
 	msg := func() any { return &proto3pb.TestAllTypes{SingleInt64: 1} }
@@ -562,6 +562,80 @@ func TestLazyMap_CacheHitRestoresAdapter(t *testing.T) {
 		require.NoError(t, err, "compile %d", i)
 		assert.True(t, got, "compile %d", i)
 	}
+}
+
+func TestLazyMap_WithCacheScopeIsolatesAdaptersAndProtoTypes(t *testing.T) {
+	t.Run("distinct scopes isolate custom adapters and cache hits restore scoped adapter", func(t *testing.T) {
+		cache := NewProgramCache(10)
+		decls := func(a prefixAdapter) []cel.EnvOption {
+			return lazyRootEnv(cel.Variable("x", cel.DynType), cel.CustomTypeAdapter(a))
+		}
+		vars := map[string]any{
+			"x": customFact{"v"},
+			"_": LazyMap{"f": func() any { return customFact{"v"} }},
+		}
+
+		progA1, err := Expression(`x == _.f && _.f == "A:v"`).Compile(decls("A:"), WithCache(cache), WithCacheScope("adapter-a"))
+		require.NoError(t, err)
+		got, err := progA1.EvalBool(context.Background(), vars)
+		require.NoError(t, err)
+		assert.True(t, got)
+
+		// Second compile under the same scope hits the cache and restores prefixAdapter("A:").
+		progA2, err := Expression(`x == _.f && _.f == "A:v"`).Compile(decls("A:"), WithCache(cache), WithCacheScope("adapter-a"))
+		require.NoError(t, err)
+		got, err = progA2.EvalBool(context.Background(), vars)
+		require.NoError(t, err)
+		assert.True(t, got)
+		assert.Equal(t, prefixAdapter("A:"), progA2.adapter)
+
+		// Different scope compiles and stores a separate entry with prefixAdapter("B:").
+		progB, err := Expression(`x == _.f && _.f == "A:v"`).Compile(decls("B:"), WithCache(cache), WithCacheScope("adapter-b"))
+		require.NoError(t, err)
+		got, err = progB.EvalBool(context.Background(), vars)
+		require.NoError(t, err)
+		assert.False(t, got)
+
+		st := cache.Stats()
+		assert.Equal(t, 2, st.Size)
+		assert.Equal(t, uint64(1), st.Hits)
+		assert.Equal(t, uint64(2), st.Misses)
+	})
+
+	t.Run("compiling without proto type first does not poison scoped proto compile", func(t *testing.T) {
+		cache := NewProgramCache(10)
+		withoutProto := lazyRootEnv(cel.Variable("x", cel.DynType))
+		withProto := lazyRootEnv(cel.Variable("x", cel.DynType), cel.Types(&proto3pb.TestAllTypes{}))
+
+		plainProg, err := Expression(`x == _.f`).Compile(withoutProto, WithCache(cache), WithCacheScope("plain"))
+		require.NoError(t, err)
+		gotPlain, err := plainProg.EvalBool(context.Background(), map[string]any{
+			"x": int64(7),
+			"_": LazyMap{"f": func() any { return int64(7) }},
+		})
+		require.NoError(t, err)
+		assert.True(t, gotPlain)
+
+		msg := func() any { return &proto3pb.TestAllTypes{SingleInt64: 42} }
+		protoVars := map[string]any{"x": msg(), "_": LazyMap{"f": msg}}
+
+		protoProg1, err := Expression(`x == _.f`).Compile(withProto, WithCache(cache), WithCacheScope("proto3"))
+		require.NoError(t, err)
+		gotProto1, err := protoProg1.EvalBool(context.Background(), protoVars)
+		require.NoError(t, err)
+		assert.True(t, gotProto1)
+
+		protoProg2, err := Expression(`x == _.f`).Compile(withProto, WithCache(cache), WithCacheScope("proto3"))
+		require.NoError(t, err)
+		gotProto2, err := protoProg2.EvalBool(context.Background(), protoVars)
+		require.NoError(t, err)
+		assert.True(t, gotProto2)
+
+		st := cache.Stats()
+		assert.Equal(t, 2, st.Size)
+		assert.Equal(t, uint64(1), st.Hits)
+		assert.Equal(t, uint64(2), st.Misses)
+	})
 }
 
 func TestLazyMap_ConditionEvaluate(t *testing.T) {
