@@ -8,12 +8,10 @@ import (
 	"unicode/utf8"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/checker"
-	"cel.dev/cel-go/common"
+	"cel.dev/cel-go/common/cost"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/common/types/traits"
-	"cel.dev/cel-go/interpreter"
 )
 
 type funcLib struct {
@@ -34,7 +32,7 @@ func (l *funcLib) ProgramOptions() []cel.ProgramOption {
 	return l.programOpts
 }
 
-func estimateArgSize(estimator checker.CostEstimator, node checker.AstNode) checker.SizeEstimate {
+func estimateArgSize(estimator cost.Estimator, node cost.AstNode) cost.SizeEstimate {
 	if l := node.ComputedSize(); l != nil {
 		return *l
 	}
@@ -43,7 +41,7 @@ func estimateArgSize(estimator checker.CostEstimator, node checker.AstNode) chec
 			return *l
 		}
 	}
-	return checker.SizeEstimate{Min: 0, Max: math.MaxUint64}
+	return cost.SizeEstimate{Min: 0, Max: math.MaxUint64}
 }
 
 func actualStringByteLen(val ref.Val) uint64 {
@@ -93,17 +91,17 @@ func scaledByteCost(byteLen uint64, factor float64) uint64 {
 
 func unaryStringScanCostOptions(overloadID string, factor float64) (cel.EnvOption, cel.ProgramOption) {
 	estOpt := cel.CostEstimatorOptions(
-		checker.OverloadCostEstimate(overloadID, func(estimator checker.CostEstimator, _ *checker.AstNode, args []checker.AstNode) *checker.CallEstimate {
+		cost.OverloadCostEstimate(overloadID, func(estimator cost.Estimator, _ *cost.AstNode, args []cost.AstNode) *cost.CallEstimate {
 			if len(args) != 1 {
 				return nil
 			}
 			sz := estimateArgSize(estimator, args[0])
-			minCost := sz.MultiplyByCostFactor(factor).Add(checker.FixedCostEstimate(1))
-			maxBytes := sz.Multiply(checker.FixedSizeEstimate(utf8.UTFMax))
-			maxCost := maxBytes.MultiplyByCostFactor(factor).Add(checker.FixedCostEstimate(1))
-			cost := checker.CostEstimate{Min: minCost.Min, Max: maxCost.Max}
-			resSize := checker.SizeEstimate{Min: 0, Max: maxBytes.Max}
-			return &checker.CallEstimate{CostEstimate: cost, ResultSize: &resSize}
+			minCost := sz.MultiplyByCostFactor(factor).Add(cost.FixedCostEstimate(1))
+			maxBytes := sz.Multiply(cost.FixedSizeEstimate(utf8.UTFMax))
+			maxCost := maxBytes.MultiplyByCostFactor(factor).Add(cost.FixedCostEstimate(1))
+			est := cost.Estimate{Min: minCost.Min, Max: maxCost.Max}
+			resSize := cost.SizeEstimate{Min: 0, Max: maxBytes.Max}
+			return cost.NewCallEstimate(est, &resSize)
 		}),
 	)
 
@@ -111,13 +109,13 @@ func unaryStringScanCostOptions(overloadID string, factor float64) (cel.EnvOptio
 		if len(args) != 1 {
 			return nil
 		}
-		cost := safeAddUint64(1, scaledByteCost(actualStringByteLen(args[0]), factor))
-		return &cost
+		actualCost := safeAddUint64(1, scaledByteCost(actualStringByteLen(args[0]), factor))
+		return &actualCost
 	}
 	progOpt := cel.CostTrackerOptions(
-		interpreter.OverloadCostTracker(overloadID, tracker),
+		cost.OverloadTracker(overloadID, tracker),
 	)
 	return estOpt, progOpt
 }
 
-const marshallingTraversalFactor = common.StringTraversalCostFactor
+const marshallingTraversalFactor = cost.StringTraversalCostFactor

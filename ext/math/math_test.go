@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/checker"
+	"cel.dev/cel-go/common/cost"
 	"github.com/oakwood-commons/celexp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -230,15 +230,39 @@ func TestSumFunc_CostTrackingAndEstimation(t *testing.T) {
 	env, err := cel.NewEnv(opts...)
 	require.NoError(t, err)
 
-	for _, exprStr := range []string{
-		`math.sum([1, 2, 3, 4, 5])`,
-		`math.sum([1.5, 2.5, 3.5, 4.5, 5.5])`,
+	for _, listLiteral := range []string{
+		`[1, 2, 3, 4, 5]`,
+		`[1.5, 2.5, 3.5, 4.5, 5.5]`,
 	} {
+		listAST, listIss := env.Compile(listLiteral)
+		require.NoError(t, listIss.Err())
+		listEst, listEstErr := env.EstimateCost(listAST, cost.Estimator(nil))
+		require.NoError(t, listEstErr)
+
+		listProg, listProgErr := env.Program(listAST, cel.CostTracking(nil))
+		require.NoError(t, listProgErr)
+		_, listDetails, listEvalErr := listProg.Eval(cel.NoVars())
+		require.NoError(t, listEvalErr)
+		require.NotNil(t, listDetails)
+		require.NotNil(t, listDetails.ActualCost())
+
+		exprStr := "math.sum(" + listLiteral + ")"
 		ast, iss := env.Compile(exprStr)
 		require.NoError(t, iss.Err())
-		est, estErr := env.EstimateCost(ast, checker.CostEstimator(nil))
+		est, estErr := env.EstimateCost(ast, cost.Estimator(nil))
 		require.NoError(t, estErr)
-		assert.GreaterOrEqual(t, est.Min, uint64(6))
+		assert.Equal(t, listEst.Min+6, est.Min)
+		assert.Equal(t, listEst.Max+6, est.Max)
+
+		prog, progErr := env.Program(ast, cel.CostTracking(nil))
+		require.NoError(t, progErr)
+		_, details, evalErr := prog.Eval(cel.NoVars())
+		require.NoError(t, evalErr)
+		require.NotNil(t, details)
+		require.NotNil(t, details.ActualCost())
+		assert.Equal(t, *listDetails.ActualCost()+6, *details.ActualCost())
+		assert.LessOrEqual(t, est.Min, *details.ActualCost())
+		assert.GreaterOrEqual(t, est.Max, *details.ActualCost())
 	}
 
 	nums := make([]int64, 500)

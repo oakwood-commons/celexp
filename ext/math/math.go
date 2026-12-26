@@ -8,11 +8,10 @@ import (
 	"math"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/checker"
+	"cel.dev/cel-go/common/cost"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/common/types/traits"
-	"cel.dev/cel-go/interpreter"
 	"github.com/oakwood-commons/celexp"
 )
 
@@ -48,8 +47,8 @@ func (*sumLib) CompileOptions() []cel.EnvOption {
 			),
 		),
 		cel.CostEstimatorOptions(
-			checker.OverloadCostEstimate(sumListIntID, estimateSumListCost),
-			checker.OverloadCostEstimate(sumListDoubleID, estimateSumListCost),
+			cost.OverloadCostEstimate(sumListIntID, estimateSumListCost),
+			cost.OverloadCostEstimate(sumListDoubleID, estimateSumListCost),
 		),
 	}
 }
@@ -57,8 +56,8 @@ func (*sumLib) CompileOptions() []cel.EnvOption {
 func (*sumLib) ProgramOptions() []cel.ProgramOption {
 	return []cel.ProgramOption{
 		cel.CostTrackerOptions(
-			interpreter.OverloadCostTracker(sumListIntID, trackSumListCost),
-			interpreter.OverloadCostTracker(sumListDoubleID, trackSumListCost),
+			cost.OverloadTracker(sumListIntID, trackSumListCost),
+			cost.OverloadTracker(sumListDoubleID, trackSumListCost),
 		),
 	}
 }
@@ -159,11 +158,11 @@ func sumList(val, emptyDefault ref.Val) ref.Val {
 	}
 }
 
-func estimateSumListCost(estimator checker.CostEstimator, _ *checker.AstNode, args []checker.AstNode) *checker.CallEstimate {
+func estimateSumListCost(estimator cost.Estimator, _ *cost.AstNode, args []cost.AstNode) *cost.CallEstimate {
 	if len(args) != 1 {
 		return nil
 	}
-	sz := checker.SizeEstimate{Min: 0, Max: math.MaxUint64}
+	sz := cost.SizeEstimate{Min: 0, Max: math.MaxUint64}
 	if l := args[0].ComputedSize(); l != nil {
 		sz = *l
 	} else if estimator != nil {
@@ -171,9 +170,9 @@ func estimateSumListCost(estimator checker.CostEstimator, _ *checker.AstNode, ar
 			sz = *l
 		}
 	}
-	cost := sz.MultiplyByCostFactor(1.0).Add(checker.FixedCostEstimate(1))
-	resultSize := checker.FixedSizeEstimate(1)
-	return &checker.CallEstimate{CostEstimate: cost, ResultSize: &resultSize}
+	est := sz.MultiplyByCostFactor(1.0).Add(cost.FixedCostEstimate(1))
+	resultSize := cost.FixedSizeEstimate(1)
+	return cost.NewCallEstimate(est, &resultSize)
 }
 
 func trackSumListCost(args []ref.Val, _ ref.Val) *uint64 {
@@ -186,11 +185,11 @@ func trackSumListCost(args []ref.Val, _ ref.Val) *uint64 {
 			sz = uint64(n)
 		}
 	}
-	cost := uint64(1)
+	actualCost := uint64(1)
 	if sz > math.MaxUint64-1 {
-		cost = math.MaxUint64
+		actualCost = math.MaxUint64
 	} else {
-		cost += sz
+		actualCost += sz
 	}
-	return &cost
+	return &actualCost
 }

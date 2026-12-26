@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/checker"
+	"cel.dev/cel-go/common/cost"
 	celext "cel.dev/cel-go/ext"
 	"github.com/oakwood-commons/celexp"
 	"github.com/oakwood-commons/celexp/conversion"
@@ -630,7 +630,7 @@ func TestFrontmatter_CostTrackingAndEstimation(t *testing.T) {
 	} {
 		ast, iss := env.Compile(exprStr)
 		require.NoError(t, iss.Err())
-		est, estErr := env.EstimateCost(ast, checker.CostEstimator(nil))
+		est, estErr := env.EstimateCost(ast, cost.Estimator(nil))
 		require.NoError(t, estErr)
 		assert.Greater(t, est.Max, uint64(1))
 	}
@@ -673,7 +673,7 @@ func TestFrontmatter_CostTrackingAndEstimation(t *testing.T) {
 	// runtime cost when a single-entry metadata map holds a large value.
 	largeLiteralAST, largeIss := env.Compile(`frontmatter.format({"big": "` + strings.Repeat("x", 5000) + `"}, "")`)
 	require.NoError(t, largeIss.Err())
-	staticEst, staticErr := env.EstimateCost(largeLiteralAST, checker.CostEstimator(nil))
+	staticEst, staticErr := env.EstimateCost(largeLiteralAST, cost.Estimator(nil))
 	require.NoError(t, staticErr)
 	assert.Equal(t, uint64(math.MaxUint64), staticEst.Max)
 
@@ -718,7 +718,7 @@ func TestFrontmatter_CostTrackingAndEstimation(t *testing.T) {
 	aliasLiteralDoc := buildAliasDoc(8)
 	aliasParseAST, aliasParseIss := env.Compile(fmt.Sprintf("frontmatter.parse(%q)", aliasLiteralDoc))
 	require.NoError(t, aliasParseIss.Err())
-	parseStaticEst, parseStaticErr := env.EstimateCost(aliasParseAST, checker.CostEstimator(nil))
+	parseStaticEst, parseStaticErr := env.EstimateCost(aliasParseAST, cost.Estimator(nil))
 	require.NoError(t, parseStaticErr)
 	assert.Equal(t, uint64(math.MaxUint64), parseStaticEst.Max)
 
