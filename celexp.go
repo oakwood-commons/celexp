@@ -205,9 +205,10 @@ type Option func(*compileConfig)
 
 // compileConfig holds the configuration for expression compilation.
 type compileConfig struct {
-	ctx       context.Context
-	cache     *ProgramCache
-	costLimit *uint64
+	ctx        context.Context
+	cache      *ProgramCache
+	costLimit  *uint64
+	cacheScope string
 }
 
 // WithContext sets the context for compilation, enabling cancellation and timeouts.
@@ -230,7 +231,13 @@ func WithContext(ctx context.Context) Option {
 }
 
 // WithCache sets a custom cache instance for compiled programs.
-// If not specified, uses the default package-level cache.
+// If not specified, uses the default package-level cache (or the cache
+// registered via SetCacheFactory).
+//
+// A shared ProgramCache assumes one CEL type environment per scope. Callers
+// with custom type providers, custom type adapters, or distinct sets of
+// registered protobuf or struct types should set WithCacheScope or pass a
+// dedicated ProgramCache via WithCache.
 //
 // Example:
 //
@@ -239,6 +246,33 @@ func WithContext(ctx context.Context) Option {
 func WithCache(cache *ProgramCache) Option {
 	return func(c *compileConfig) {
 		c.cache = cache
+	}
+}
+
+// WithCacheScope sets a caller-defined scope identifier that is hashed into
+// the ProgramCache key to isolate distinct CEL type environments sharing a
+// cache.
+//
+// Because cel-go copies its type registry into each cel.Env and exposes no API
+// to enumerate registered types, custom type providers, custom type adapters,
+// and registered protobuf or struct types cannot be hashed automatically.
+// Unscoped compilations (empty scope) share the default scope for standard
+// registry environments and bypass the cache when a custom type adapter is
+// installed. Providing a non-empty scope partitions the cache key and enables
+// caching (storing and restoring the environment's type adapter alongside the
+// compiled program) for custom adapters, custom registries, and registered
+// types.
+//
+// A shared ProgramCache assumes one CEL type environment per scope: all
+// compilations using the same scope string within a cache must use compatible
+// type providers, adapters, and registered types.
+//
+// Example:
+//
+//	expr.Compile(envOpts, WithCacheScope("proto-v1"))
+func WithCacheScope(scope string) Option {
+	return func(c *compileConfig) {
+		c.cacheScope = scope
 	}
 }
 
@@ -377,10 +411,19 @@ type CompileResult struct {
 // followed by optional configuration using With* functions.
 //
 // FEATURES:
-//   - Uses package-level default cache automatically (lazy-initialized, size=1000)
+//   - Uses package-level default cache automatically (lazy-initialized, DefaultCacheSize entries)
 //   - Default cost limit of 1,000,000 to prevent DoS attacks (configurable via SetDefaultCostLimit)
 //   - Thread-safe and optimized for repeated compilations
-//   - Supports context cancellation, custom cache, and cost limits via options
+//   - Supports context cancellation, custom cache, cache scopes, and cost limits via options
+//
+// CACHE ISOLATION:
+// A shared ProgramCache assumes one CEL type environment per scope. Variable
+// declarations, function names, and container settings are hashed into the
+// cache key automatically, whereas custom type providers, custom type
+// adapters, and registered protobuf or struct types cannot be introspected from
+// cel.Env. Callers with custom providers/adapters or distinct sets of
+// registered types should pass WithCacheScope to partition a shared cache or
+// WithCache with a dedicated ProgramCache.
 //
 // Examples:
 //
@@ -438,22 +481,21 @@ func (e Expression) Compile(envOpts []cel.EnvOption, opts ...Option) (*CompileRe
 	}
 
 	// Generate cache key WITH compiled AST - this avoids double compilation
-	keyResult := generateCacheKeyWithAST(config.ctx, config.cache, string(e), envOpts, *config.costLimit)
+	keyResult := generateCacheKeyWithAST(config.ctx, config.cache, string(e), envOpts, *config.costLimit, config.cacheScope)
 
 	// Check for compilation errors during key generation
 	if keyResult.err != nil {
 		return nil, fmt.Errorf("failed to compile expression %q: %w", e, keyResult.err)
 	}
 
-	// The cache key cannot identify a custom type adapter
-	// (cel.CustomTypeAdapter, including a separate types.Registry), so
-	// programs built with one are never stored or looked up: a hit could
-	// otherwise return a program (and adapter) built for a different adapter.
-	// Only default-adapter programs are ever stored or hit. Without envOpts
-	// the key carries no env, so a factory env (which may supply a custom
-	// adapter) is built before the lookup; plain cel.NewEnv() is the default.
-	// ponytail: custom-adapter compiles skip the cache; key on a
-	// caller-supplied adapter identity if that cost ever matters (see #20).
+	// Unscoped cache keys cannot identify a custom type adapter, so unscoped
+	// compilations only read or populate the cache when the environment uses
+	// cel-go's default registry adapter. When WithCacheScope sets a non-empty
+	// scope, the caller names the type environment explicitly, allowing
+	// programs and their adapters to be cached and restored under that scope.
+	// When envOpts is empty and no envFactory is registered, key generation
+	// skips building a temporary cel.Env because plain cel.NewEnv() uses the
+	// default registry.
 	env, ast := keyResult.env, keyResult.ast
 	if env == nil {
 		if factory := getEnvFactory(); factory != nil {
@@ -464,14 +506,14 @@ func (e Expression) Compile(envOpts []cel.EnvOption, opts ...Option) (*CompileRe
 		}
 	}
 	var adapter types.Adapter
-	cacheable := true
+	cacheable := !keyResult.uncacheable
 	if env != nil {
 		adapter = env.CELTypeAdapter()
-		cacheable = hasDefaultAdapter(env)
+		cacheable = cacheable && (config.cacheScope != "" || hasDefaultAdapter(env))
 	}
 
-	// Try to get from cache. Default-adapter programs are stored with their
-	// registry, which a hit reuses so lazy and eager values adapt alike.
+	// Try to get from cache. Cached programs are stored with their type
+	// adapter, which a hit reuses so lazy and eager values adapt alike.
 	var prog cel.Program
 	var found bool
 	if cacheable {

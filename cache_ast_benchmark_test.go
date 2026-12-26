@@ -25,7 +25,7 @@ func BenchmarkCurrentCacheKeyGeneration(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_ = generateCacheKeyWithAST(ctx, cache, expr, opts, 0)
+		_ = generateCacheKeyWithAST(ctx, cache, expr, opts, 0, "")
 	}
 }
 
@@ -89,7 +89,7 @@ func BenchmarkCacheKeyComparison(b *testing.B) {
 					cel.Variable("items", cel.ListType(cel.IntType)),
 					cel.Variable("enabled", cel.BoolType),
 				}
-				_ = generateCacheKeyWithAST(ctx, cache, expr, opts, 0)
+				_ = generateCacheKeyWithAST(ctx, cache, expr, opts, 0, "")
 			}
 		}
 	})
@@ -149,7 +149,7 @@ func BenchmarkCacheHitScenario(b *testing.B) {
 				cel.Variable("val1", cel.IntType),
 				cel.Variable("val2", cel.IntType),
 			}
-			result := generateCacheKeyWithAST(ctx, cache, expr, opts, 0)
+			result := generateCacheKeyWithAST(ctx, cache, expr, opts, 0, "")
 			if result.err == nil && result.ast != nil {
 				_, _ = result.env.Program(result.ast)
 			}

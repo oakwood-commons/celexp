@@ -139,12 +139,48 @@ directly, or inspect/validate namespace names with `ext.Namespaces()` /
 An unknown namespace name is a hard error -- a typo must not silently narrow
 (or fail to narrow) the sandbox.
 
-**Cache isolation:** `celexp.GlobalCache`/the default `ProgramCache` is shared
-process-wide and keyed (in its traditional mode) on the compiled function set,
-so a restricted and a full environment do not collide. Still, if a process
-evaluates expressions under more than one restricted allowlist, pair each
-one with its own cache via `celexp.WithCache(...)` rather than relying on the
-shared default cache.
+**Cache isolation:** `env.GlobalCache()` and the default `ProgramCache` are
+shared process-wide and hash the expression (or normalized AST), cost limit,
+container, function names, and variable declarations into each key, so a
+restricted and a full environment do not collide on function availability.
+Still, if a process evaluates expressions under multiple restricted allowlists
+or custom type environments, isolate them with `celexp.WithCacheScope(...)` or
+a dedicated cache via `celexp.WithCache(...)` (see below).
+
+## Cache isolation and `WithCacheScope`
+
+A shared `ProgramCache` assumes **one CEL type environment per scope**:
+
+- Variable declarations (names, types, and scalar bound constant values),
+  function names, container names, and checked AST types/overloads are hashed
+  into the cache key automatically (with variable names normalized when
+  `WithASTBasedCaching(true)` is enabled). Compilations with composite or
+  timezone-dependent `cel.Constant` values bypass the cache automatically.
+- `cel-go` copies its type provider/adapter registry into each `cel.Env` and
+  exposes no API to enumerate registered protobuf or struct types, so custom
+  `cel.CustomTypeProvider` / `cel.CustomTypeAdapter` registries and types added
+  via `cel.Types(...)` or `cel.TypeDescs(...)` cannot be hashed automatically.
+- Unscoped compilations (`WithCacheScope("")`, the default) bypass the cache
+  when a non-default `types.Adapter` is installed and share the default scope
+  across standard-registry environments.
+
+Callers with custom type providers, custom type adapters, or distinct sets of
+registered protobuf/native types should either pass a dedicated `*ProgramCache`
+per environment via `celexp.WithCache(...)` or partition a shared cache with
+`celexp.WithCacheScope(...)`:
+
+~~~go
+prog, err := celexp.Expression("msg.single_int64 > 0").Compile(
+    []cel.EnvOption{
+        cel.Types(&mypb.Envelope{}),
+        cel.Variable("msg", cel.ObjectType("mypb.Envelope")),
+    },
+    celexp.WithCacheScope("mypb-v1"),
+)
+~~~
+
+When a non-empty `WithCacheScope` is set, custom adapters and registries are
+cached and restored alongside the compiled program under that scoped key.
 
 ## Conditions
 
