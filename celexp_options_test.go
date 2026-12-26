@@ -65,6 +65,13 @@ func TestCompile_NewAPI(t *testing.T) {
 			wantErr:    false,
 		},
 		{
+			name:       "with cache scope option",
+			expression: "x + 1",
+			envOpts:    []cel.EnvOption{cel.Variable("x", cel.IntType)},
+			opts:       []Option{WithCache(NewProgramCache(10)), WithCacheScope("scope-a")},
+			wantErr:    false,
+		},
+		{
 			name:       "with multiple options",
 			expression: "x + y",
 			envOpts:    []cel.EnvOption{cel.Variable("x", cel.IntType), cel.Variable("y", cel.IntType)},
@@ -231,6 +238,7 @@ func TestCompile_OptionCombinations(t *testing.T) {
 			opts: []Option{
 				WithContext(context.Background()),
 				WithCache(NewProgramCache(10)),
+				WithCacheScope("scope-a"),
 				WithCostLimit(50000),
 			},
 		},
@@ -259,9 +267,9 @@ func TestCompile_OptionOrder(t *testing.T) {
 
 	// Try different orders
 	orders := [][]Option{
-		{WithContext(ctx), WithCache(cache), WithCostLimit(50000)},
-		{WithCache(cache), WithCostLimit(50000), WithContext(ctx)},
-		{WithCostLimit(50000), WithContext(ctx), WithCache(cache)},
+		{WithContext(ctx), WithCache(cache), WithCacheScope("order-scope"), WithCostLimit(50000)},
+		{WithCache(cache), WithCostLimit(50000), WithCacheScope("order-scope"), WithContext(ctx)},
+		{WithCostLimit(50000), WithCacheScope("order-scope"), WithContext(ctx), WithCache(cache)},
 	}
 
 	for i, opts := range orders {

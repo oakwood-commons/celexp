@@ -55,13 +55,11 @@ var SafePredicate = []string{
 // ext.ErrUnknownNamespace): a typo must not silently narrow the sandbox
 // further than intended, nor silently fail to narrow it at all.
 //
-// Restricted environments built from different allowlists are not
-// distinguished by the traditional-mode compilation cache key beyond their
-// function set (see ProgramCache), so callers evaluating expressions under
-// more than one allowlist -- or mixing a restricted env with the default one
-// in the same process -- should pass a dedicated *ProgramCache via
-// celexp.WithCache(...) per allowlist rather than relying on the shared
-// package-level default cache.
+// Compilation cache keys (in both default and AST-based modes) hash the
+// environment's function names, container settings, and variable declarations.
+// Callers evaluating expressions under multiple allowlists or custom type
+// environments can further isolate entries via celexp.WithCacheScope(...) or
+// pass a dedicated *ProgramCache via celexp.WithCache(...).
 //
 // Example:
 //
