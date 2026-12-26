@@ -12,11 +12,10 @@ import (
 	"strings"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/checker"
+	"cel.dev/cel-go/common/cost"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/common/types/traits"
-	"cel.dev/cel-go/interpreter"
 	"github.com/oakwood-commons/celexp"
 	"github.com/oakwood-commons/celexp/conversion"
 	"gopkg.in/yaml.v3"
@@ -878,17 +877,17 @@ func FrontmatterParseFunc() celexp.ExtFunction {
 	)
 
 	estOpt := cel.CostEstimatorOptions(
-		checker.OverloadCostEstimate(overloadID, func(estimator checker.CostEstimator, _ *checker.AstNode, args []checker.AstNode) *checker.CallEstimate {
+		cost.OverloadCostEstimate(overloadID, func(estimator cost.Estimator, _ *cost.AstNode, args []cost.AstNode) *cost.CallEstimate {
 			if len(args) != 1 {
 				return nil
 			}
 			sz := estimateArgSize(estimator, args[0])
-			minCost := sz.MultiplyByCostFactor(2 * marshallingTraversalFactor).Add(checker.FixedCostEstimate(1))
+			minCost := sz.MultiplyByCostFactor(2 * marshallingTraversalFactor).Add(cost.FixedCostEstimate(1))
 			// YAML anchors, aliases, and merge keys can expand a short input up to
 			// the runtime traversal budgets, so keep Max conservatively unbounded.
-			cost := checker.CostEstimate{Min: minCost.Min, Max: math.MaxUint64}
-			resSize := checker.FixedSizeEstimate(3)
-			return &checker.CallEstimate{CostEstimate: cost, ResultSize: &resSize}
+			est := cost.Estimate{Min: minCost.Min, Max: math.MaxUint64}
+			resSize := cost.FixedSizeEstimate(3)
+			return cost.NewCallEstimate(est, &resSize)
 		}),
 	)
 
@@ -903,11 +902,11 @@ func FrontmatterParseFunc() celexp.ExtFunction {
 			visitedBytes = docBytes
 		}
 		traversalCost := safeAddUint64(visitedNodes, scaledByteCost(visitedBytes, marshallingTraversalFactor))
-		cost := safeAddUint64(baseCost, traversalCost)
-		return &cost
+		actualCost := safeAddUint64(baseCost, traversalCost)
+		return &actualCost
 	}
 	progOpt := cel.CostTrackerOptions(
-		interpreter.OverloadCostTracker(overloadID, tracker),
+		cost.OverloadTracker(overloadID, tracker),
 	)
 
 	lib := &funcLib{
@@ -980,7 +979,7 @@ func FrontmatterFormatFunc() celexp.ExtFunction {
 	)
 
 	estOpt := cel.CostEstimatorOptions(
-		checker.OverloadCostEstimate(overloadID, func(estimator checker.CostEstimator, _ *checker.AstNode, args []checker.AstNode) *checker.CallEstimate {
+		cost.OverloadCostEstimate(overloadID, func(estimator cost.Estimator, _ *cost.AstNode, args []cost.AstNode) *cost.CallEstimate {
 			if len(args) != 2 {
 				return nil
 			}
@@ -988,13 +987,13 @@ func FrontmatterFormatFunc() celexp.ExtFunction {
 			bodySz := estimateArgSize(estimator, args[1])
 			minCost := metaSz.MultiplyByCostFactor(1.0).
 				Add(bodySz.MultiplyByCostFactor(marshallingTraversalFactor)).
-				Add(checker.FixedCostEstimate(1))
+				Add(cost.FixedCostEstimate(1))
 			// Static map size estimates count only top-level entries, not
 			// nested metadata contents or serialized YAML byte length charged
 			// at runtime, so keep Max conservatively unbounded.
-			cost := checker.CostEstimate{Min: minCost.Min, Max: math.MaxUint64}
-			resSize := checker.SizeEstimate{Min: safeAddUint64(bodySz.Min, 8), Max: math.MaxUint64}
-			return &checker.CallEstimate{CostEstimate: cost, ResultSize: &resSize}
+			est := cost.Estimate{Min: minCost.Min, Max: math.MaxUint64}
+			resSize := cost.SizeEstimate{Min: safeAddUint64(bodySz.Min, 8), Max: math.MaxUint64}
+			return cost.NewCallEstimate(est, &resSize)
 		}),
 	)
 
@@ -1014,15 +1013,15 @@ func FrontmatterFormatFunc() celexp.ExtFunction {
 				nodeCost = visitedNodes
 			}
 			totalBytes := safeAddUint64(bodyBytes, visitedBytes)
-			cost := safeAddUint64(safeAddUint64(1, nodeCost), scaledByteCost(totalBytes, marshallingTraversalFactor))
-			return &cost
+			actualCost := safeAddUint64(safeAddUint64(1, nodeCost), scaledByteCost(totalBytes, marshallingTraversalFactor))
+			return &actualCost
 		}
 		bytesScanned := safeAddUint64(bodyBytes, actualStringByteLen(result))
-		cost := safeAddUint64(safeAddUint64(1, metaEntries), scaledByteCost(bytesScanned, marshallingTraversalFactor))
-		return &cost
+		actualCost := safeAddUint64(safeAddUint64(1, metaEntries), scaledByteCost(bytesScanned, marshallingTraversalFactor))
+		return &actualCost
 	}
 	progOpt := cel.CostTrackerOptions(
-		interpreter.OverloadCostTracker(overloadID, tracker),
+		cost.OverloadTracker(overloadID, tracker),
 	)
 
 	lib := &funcLib{

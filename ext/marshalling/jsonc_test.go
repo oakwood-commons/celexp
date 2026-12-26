@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/checker"
+	"cel.dev/cel-go/common/cost"
 	"github.com/oakwood-commons/celexp"
 	"github.com/oakwood-commons/celexp/conversion"
 	"github.com/stretchr/testify/assert"
@@ -322,7 +322,7 @@ func TestJSONC_CostTrackingAndEstimation(t *testing.T) {
 	} {
 		ast, iss := env.Compile(exprStr)
 		require.NoError(t, iss.Err())
-		est, estErr := env.EstimateCost(ast, checker.CostEstimator(nil))
+		est, estErr := env.EstimateCost(ast, cost.Estimator(nil))
 		require.NoError(t, estErr)
 		assert.Greater(t, est.Max, uint64(1))
 
